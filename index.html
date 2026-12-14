@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모델Y 주니퍼 튜닝 파츠 관리</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --text:#e8ebf1; --muted:#8b93a3; --accent:#e82127; --accent2:#ff6a3d;
+    --ok:#2fbf71; --warn:#f2b33d; --ext:#4aa3ff; --int:#b38cff; --trunk:#3fd1c4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:15px;line-height:1.55}
+  header{padding:22px 20px 14px;max-width:1200px;margin:0 auto}
+  h1{margin:0 0 4px;font-size:22px;letter-spacing:-.3px}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat b{display:block;font-size:20px}
+  .stat small{color:var(--muted);font-size:12px}
+  nav{position:sticky;top:0;z-index:20;background:rgba(15,17,21,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  nav .wrap{max-width:1200px;margin:0 auto;display:flex;gap:4px;overflow-x:auto;padding:8px 14px}
+  nav button{flex:none;background:none;border:0;color:var(--muted);font:inherit;font-weight:600;padding:9px 14px;border-radius:9px;cursor:pointer;white-space:nowrap}
+  nav button.on{background:var(--panel2);color:var(--text)}
+  nav button .n{display:inline-block;width:20px;height:20px;border-radius:50%;background:var(--line);font-size:11px;line-height:20px;text-align:center;margin-right:6px}
+  nav button.on .n{background:var(--accent);color:#fff}
+  main{max-width:1200px;margin:0 auto;padding:18px 16px 60px}
+  section{display:none} section.on{display:block}
+  h2{font-size:18px;margin:4px 0 4px} .desc{color:var(--muted);font-size:13px;margin:0 0 14px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap}
+  .tag.ext{background:rgba(74,163,255,.15);color:var(--ext)}
+  .tag.int{background:rgba(179,140,255,.15);color:var(--int)}
+  .tag.trunk{background:rgba(63,209,196,.15);color:var(--trunk)}
+  .tag.warn{background:rgba(242,179,61,.15);color:var(--warn)}
+  /* table */
+  .tbl{width:100%;border-collapse:collapse;background:var(--panel);border-radius:12px;overflow:hidden;font-size:13.5px}
+  .tbl th,.tbl td{padding:10px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  .tbl th{background:var(--panel2);color:var(--muted);font-weight:600;font-size:12px;cursor:pointer;user-select:none}
+  .tbl td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tbl tr:hover td{background:#1b1f27}
+  .tbl .store{color:var(--muted);font-size:12px}
+  .tbl .ord{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--muted)}
+  .tbl tfoot td{font-weight:700;background:var(--panel2)}
+  .scroll{overflow-x:auto;border-radius:12px;border:1px solid var(--line)}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .chip{background:var(--panel);border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:20px;font:inherit;font-size:13px;cursor:pointer}
+  .chip.on{border-color:var(--accent);color:var(--text)}
+  .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+  .bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:var(--accent)}
+  /* cards */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+  .card h3{margin:0;font-size:15.5px;display:flex;gap:8px;align-items:flex-start}
+  .card h3 .no{flex:none;width:24px;height:24px;border-radius:7px;background:var(--panel2);font-size:12px;display:grid;place-items:center;color:var(--muted)}
+  .kv{font-size:13.5px}
+  .kv b{color:var(--muted);font-weight:600;display:inline-block;min-width:44px}
+  .tip{font-size:12.5px;color:#c9ced8;background:var(--panel2);border-radius:9px;padding:8px 10px}
+  .warnbox{font-size:12.5px;color:var(--warn);background:rgba(242,179,61,.08);border:1px solid rgba(242,179,61,.3);border-radius:9px;padding:8px 10px}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);font:inherit;font-size:13px;padding:7px 12px;border-radius:9px;cursor:pointer}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent)}
+  .zonehead{display:flex;align-items:center;gap:10px;margin:20px 0 10px}
+  .zonehead h3{margin:0;font-size:16px}
+  /* checklist */
+  .chk{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center}
+  .chk.done{border-color:rgba(47,191,113,.5)}
+  .chk .t{font-weight:600;font-size:14px}
+  .chk .t small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+  .steps{display:flex;gap:6px;flex-wrap:wrap}
+  .steps label{display:flex;align-items:center;gap:5px;font-size:12.5px;background:var(--panel2);border:1px solid var(--line);padding:5px 9px;border-radius:8px;cursor:pointer;user-select:none}
+  .steps input{accent-color:var(--ok);width:15px;height:15px}
+  .steps label.c{border-color:rgba(47,191,113,.5);color:#bff0d3}
+  .memo{grid-column:1/-1;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;font-size:12.5px;padding:6px 9px}
+  .chkbar{position:sticky;top:52px;z-index:5;background:var(--bg);padding:8px 0 12px}
+  /* 3D */
+  .viewer{position:relative;height:72vh;min-height:460px;background:radial-gradient(ellipse at 50% 40%,#2a3140,#0c0e12 75%);border-radius:14px;border:1px solid var(--line);overflow:hidden}
+  #three{width:100%;height:100%;display:block}
+  .vtools{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:3}
+  .vtools .btn{background:rgba(23,26,33,.85)}
+  .vtools .btn.on{background:var(--accent);border-color:var(--accent)}
+  .colors{position:absolute;top:12px;right:12px;display:flex;gap:6px;z-index:3}
+  .colors button{width:24px;height:24px;border-radius:50%;border:2px solid #fff3;cursor:pointer}
+  .colors button.on{border-color:#fff}
+  .marker{position:absolute;z-index:2;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;cursor:pointer;border:2px solid #fff;box-shadow:0 2px 8px #0008;transition:transform .15s}
+  .marker:hover,.marker.sel{transform:translate(-50%,-50%) scale(1.3)}
+  .marker.sel{background:#fff;color:var(--accent)}
+  .marker .lb{position:absolute;left:28px;top:50%;transform:translateY(-50%);background:rgba(15,17,21,.9);color:#fff;font-weight:500;font-size:11.5px;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;display:none}
+  .marker:hover .lb,.marker.sel .lb{display:block}
+  .showlabels .marker .lb{display:block}
+  .info{position:absolute;left:12px;bottom:12px;right:12px;max-width:440px;background:rgba(17,19,25,.94);border:1px solid var(--line);border-radius:12px;padding:12px 14px;z-index:3;font-size:13px;display:none}
+  .info.on{display:block}
+  .info h4{margin:0 0 4px;font-size:14.5px}
+  .info .x{position:absolute;top:6px;right:10px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
+  .hint{position:absolute;right:12px;bottom:12px;font-size:11.5px;color:var(--muted);z-index:1}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .legend button{background:var(--panel);border:1px solid var(--line);color:var(--text);font:inherit;font-size:12.5px;padding:5px 10px;border-radius:20px;cursor:pointer}
+  .legend button:hover{border-color:var(--accent)}
+  .legend button i{font-style:normal;color:var(--accent);font-weight:700;margin-right:4px}
+  .err{position:absolute;inset:0;display:none;place-items:center;text-align:center;color:var(--muted);padding:20px}
+  /* reco */
+  .prio{font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px}
+  .p1{background:rgba(232,33,39,.18);color:#ff7a7e}
+  .p2{background:rgba(242,179,61,.15);color:var(--warn)}
+  .p3{background:rgba(139,147,163,.15);color:var(--muted)}
+  .rel{font-size:12px;color:var(--muted)}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
+  @media(max-width:720px){
+    .stats{grid-template-columns:repeat(2,1fr)} .summary{grid-template-columns:1fr}
+    .chk{grid-template-columns:1fr} .grid{grid-template-columns:1fr}
+    .hide-m{display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>모델Y 주니퍼 <span>튜닝 파츠</span> 관리</h1>
+  <div class="sub">알리익스프레스 주문 (2026.12.07 · 12.13) · 외장/실내 액세서리 17종 · 주문번호는 뒤 6자리만 표시</div>
+  <div class="stats">
+    <div class="stat"><small>구매 품목</small><b id="sCount">-</b></div>
+    <div class="stat"><small>총 결제액</small><b id="sTotal">-</b></div>
+    <div class="stat"><small>할인 받은 금액</small><b id="sSave">-</b></div>
+    <div class="stat"><small>수령 완료</small><b id="sDone">-</b><div class="bar"><i id="sBar" style="width:0"></i></div></div>
+  </div>
+</header>
+
+<nav><div class="wrap">
+  <button data-t="list" class="on"><span class="n">1</span>구매 목록</button>
+  <button data-t="parts"><span class="n">2</span>부위·역할</button>
+  <button data-t="check"><span class="n">3</span>배송 체크리스트</button>
+  <button data-t="view3d"><span class="n">4</span>3D 미리보기</button>
+  <button data-t="reco"><span class="n">5</span>추가 구매 추천</button>
+</div></nav>
+
+<main>
+  <!-- 1 -->
+  <section id="list" class="on">
+    <h2>1. 구매 목록</h2>
+    <p class="desc">주문 화면 캡처에서 정리했습니다. 열 제목을 누르면 정렬됩니다.</p>
+    <div class="summary" id="zoneSummary"></div>
+    <div class="filters" id="listFilter"></div>
+    <div class="scroll">
+      <table class="tbl" id="listTbl">
+        <thead><tr>
+          <th data-k="id">#</th><th data-k="name">제품</th><th data-k="zone">구역</th>
+          <th data-k="price" class="hide-m">상품가</th><th data-k="paid">결제액</th>
+          <th data-k="date" class="hide-m">주문일</th><th data-k="order" class="hide-m">주문번호</th>
+        </tr></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section id="parts">
+    <h2>2. 차량 부위와 역할</h2>
+    <p class="desc">제품마다 차량의 어느 위치에 들어가는지, 무엇을 해 주는지, 장착할 때 볼 점을 정리했습니다. “3D에서 보기”를 누르면 해당 위치로 이동합니다.</p>
+    <div id="partsZones"></div>
+  </section>
+
+  <!-- 3 -->
+  <section id="check">
+    <h2>3. 배송 완료 확인 체크리스트</h2>
+    <p class="desc">이 브라우저에 자동 저장됩니다. 알리의 <b>“배송 완료 확인”</b>은 구매확정이라 누르면 분쟁(환불) 신청이 어려워질 수 있어요. 받아서 구성·파손·호환을 확인한 뒤 누르는 순서로 짰습니다.</p>
+    <div class="chkbar">
+      <div class="filters" id="chkFilter"></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted)"><span id="chkText"></span><button class="btn" id="chkReset">체크 초기화</button></div>
+      <div class="bar"><i id="chkBar" style="width:0;background:var(--ok)"></i></div>
+    </div>
+    <div id="chkList"></div>
+  </section>
+
+  <!-- 4 -->
+  <section id="view3d">
+    <h2>4. 장착 후 예상 모습 (3D)</h2>
+    <p class="desc">실제 차량을 단순화한 크로스오버 모형에 구매한 부품을 모두 장착한 모습입니다. 드래그로 회전, 휠/핀치로 확대할 수 있어요. 번호를 누르면 제품 설명이 나옵니다.</p>
+    <div class="viewer" id="viewer">
+      <canvas id="three"></canvas>
+      <div class="vtools">
+        <button class="btn on" data-mode="ext">외부</button>
+        <button class="btn" data-mode="int">실내 (투시)</button>
+        <button class="btn" id="tgLabels">이름 표시</button>
+        <button class="btn" id="tgSpin">자동 회전</button>
+        <button class="btn" id="tgReset">시점 초기화</button>
+      </div>
+      <div class="colors" id="colors"></div>
+      <div id="markers"></div>
+      <div class="info" id="info"><button class="x" id="infoX">×</button><div id="infoBody"></div></div>
+      <div class="hint">드래그 회전 · 휠 확대 · 우클릭 이동</div>
+      <div class="err" id="err3d">3D 라이브러리(three.js)를 불러오지 못했습니다.<br>인터넷 연결을 확인한 뒤 새로고침해 주세요.</div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <!-- 5 -->
+  <section id="reco">
+    <h2>5. 추가 구매 추천</h2>
+    <p class="desc">이미 산 제품과 겹치지 않으면서, 주니퍼 오너들이 많이 보완하는 항목 위주로 골랐습니다. 가격대는 알리 기준 대략적인 참고치예요.</p>
+    <div class="filters" id="recoFilter"></div>
+    <div class="grid" id="recoGrid"></div>
+  </section>
+</main>
+<footer>개인 정리용 페이지 · 3D는 실제 차량·제품 형상이 아닌 위치 이해용 단순 모형입니다</footer>
+
+<script>
+/* ---------------- 데이터 ---------------- */
+const ZONES = {ext:'외장', int:'실내', trunk:'트렁크'};
+const PARTS = [
+ {id:1, name:'19인치 주니퍼 스타일 휠 캡 4개 세트', short:'휠 캡', store:'MOTENIO Official Store', opt:'Uberhelix Black · 19인치 · Juniper 2025-2027', price:74600, paid:74600, date:'2026-12-07', order:'••••••••••282366', zone:'ext',
+  area:'19인치 휠 4개 (휠 표면 전체)',
+  role:'휠을 통째로 덮는 에어로 커버입니다. 휠 사이 공기 흐름을 정리해 공기저항을 줄이고(주행거리에 약간 도움), 휠 림 긁힘·브레이크 분진 오염을 막아 줍니다. 블랙 터빈 디자인으로 외관 인상이 가장 크게 바뀌는 제품이에요.',
+  tip:'차량 휠이 19인치인지 먼저 확인하세요. 러그너트 캡 위치에 맞춰 눌러 끼우고, 장착 후 고속 주행 전에 흔들림이 없는지 확인합니다.'},
+ {id:2, name:'에어 통풍구 커버 (뒷좌석 시트 아래 배출구 먼지 차단)', short:'2열 바닥 송풍구 커버', store:'YZ 공식 스토어', opt:'For All Model 3 Y', price:5070, paid:4989, date:'2026-12-07', order:'••••••••••262366', zone:'int',
+  area:'앞좌석 아래, 2열 발밑으로 바람이 나오는 송풍구',
+  role:'송풍구 위에 끼우는 망(필터) 커버입니다. 동전·과자 부스러기·작은 장난감이 송풍구 안으로 빠지는 것을 막고 먼지 유입을 줄여 줍니다.',
+  tip:'좌석을 앞으로 최대한 밀면 끼우기 쉽습니다. 바람 방향을 막지 않게 방향을 맞춰 주세요.'},
+ {id:3, name:'TPE 차량 바닥 매트 6PCS 세트', short:'TPE 바닥 매트', store:'YZ 공식 스토어', opt:'6PCS SET · Model Y Juniper 2025-2026', price:86400, paid:85128, date:'2026-12-07', order:'••••••••••242366', zone:'int',
+  area:'1열·2열 바닥 + 트렁크·하부 트렁크·프렁크 (세트 구성은 판매처 기준)',
+  role:'차종 맞춤 입체형 방수 매트입니다. 테두리가 올라와 있어 눈·흙탕물이 카펫으로 번지지 않고, 물세척이 가능합니다. 실내 오염 관리의 기본 아이템이에요.',
+  tip:'운전석 매트는 고정 클립(후크)에 꼭 걸어 페달 밑으로 밀려 들어가지 않게 하세요. 처음 펼치면 냄새가 날 수 있어 하루 정도 통풍 후 장착을 권해요.'},
+ {id:4, name:'SATONIC V2Pro 스크린 회전 마운트 (4방향)', short:'스크린 회전 마운트', store:'SATONIC Official Store', opt:'LHD Model Y Juniper', price:75800, paid:62269, date:'2026-12-07', order:'••••••••••222366', zone:'int',
+  area:'센터 디스플레이 뒤쪽 거치부',
+  role:'고정형 센터 화면을 좌우·상하로 돌릴 수 있게 해 주는 마운트입니다. 화면을 운전석 쪽으로 틀어 내비·버튼이 더 잘 보이게 하고, 필요하면 조수석 쪽으로도 돌릴 수 있습니다.',
+  tip:'설치하려면 화면을 탈거해야 합니다. 커넥터 케이블에 무리가 가지 않게 여유를 두고, 체결 볼트는 설명서 순서대로 조여 주세요. 직접 하기 어렵다면 장착점 이용을 권합니다.'},
+ {id:5, name:'전·후면 도어 A필러 문턱 ABS 긁힘 방지 가드', short:'A필러 문턱 가드', store:'ATESLCAR Flagship Store', opt:'Type 1 · 2PCS', price:17989, paid:17447, date:'2026-12-07', order:'••••••••••002366', zone:'int',
+  area:'앞문을 열었을 때 보이는 A필러 아래쪽 문턱 트림 (좌·우)',
+  role:'타고 내릴 때 신발 앞코가 자주 닿는 A필러 하단 트림을 덮는 ABS 커버입니다. 긁힘·흙 자국을 막아 줍니다.',
+  tip:'양면테이프 방식이 많아요. 붙이기 전에 알코올로 닦고, 기온이 낮으면 드라이어로 살짝 데운 뒤 눌러 붙이세요.'},
+ {id:6, name:'모델 Y/YL 전면 카메라 보호 커버', short:'전면 카메라 커버', store:'Shop1104928341 Store', opt:'New ModelY YL · 2PCS', price:3570, paid:3463, date:'2026-12-07', order:'••••••••••982366', zone:'ext',
+  area:'앞범퍼 중앙의 전면 카메라 주변',
+  role:'주니퍼에 새로 생긴 앞범퍼 카메라 테두리를 감싸 돌 튐·세차 브러시로부터 보호하고, 블랙 포인트로 외관을 정리합니다.',
+  tip:'카메라 화각을 가리지 않는지 장착 후 화면에서 꼭 확인하세요.',
+  warn:'상품명에 “6인승 모델YL”이 함께 적혀 있어요. 받은 뒤 일반 모델Y 주니퍼 범퍼 카메라에 맞는지 먼저 대 보고 구매확정하세요.'},
+ {id:7, name:'HEENVN 도어 버튼 스티커', short:'도어 버튼 스티커', store:'울래 테슬라 자동차 부품점 스토어', opt:'Style F', price:25700, paid:25700, date:'2026-12-07', order:'••••••••••342366', zone:'int',
+  area:'4개 도어 트림의 창문 스위치·도어 오픈 버튼',
+  role:'손이 자주 닿는 창문·도어 버튼에 붙이는 보호·꾸밈 스티커입니다. 버튼 표면 긁힘과 지문을 줄이고 실내 포인트가 됩니다.',
+  tip:'버튼 위치별로 모양이 다르니 붙이기 전에 전부 대 보고 순서를 정하세요. 먼지 없는 상태에서 한 번에 붙여야 기포가 안 생깁니다.'},
+ {id:8, name:'TEMAI 120W 중앙 제어식 고속 충전 도크 (GaN 허브)', short:'120W 충전 도크', store:'TEMAI Model 3 Y YL Store', opt:'Model Y YL Juniper', price:91600, paid:99695, date:'2026-12-07', order:'••••••••••322366', zone:'int',
+  area:'센터 콘솔 앞쪽 (무선충전 패드 아래 USB 포트 자리)',
+  role:'콘솔 USB 포트에 꽂아 쓰는 확장 허브입니다. 여러 기기(휴대폰·태블릿·노트북)를 동시에 고속 충전할 수 있게 포트를 늘려 줍니다.',
+  tip:'120W는 모든 포트 합산 최대치예요. 차량 USB-C 공급 능력에 따라 실제 속도는 달라질 수 있습니다.',
+  warn:'결제액(₩99,695)이 상품가(₩91,600)보다 높게 표시돼 있어요. 배송비·세금이 붙었는지 주문 상세에서 확인해 보세요.'},
+ {id:9, name:'TPE·PP 언더 시트 코너 가드', short:'언더 시트 코너 가드', store:'YZ Official Store', opt:'For Model Y Juniper', price:26374, paid:25579, date:'2026-12-07', order:'••••••••••082366', zone:'int',
+  area:'앞좌석 아래 레일 앞·뒤 모서리',
+  role:'앞좌석 하단 모서리(레일 끝)를 감싸는 커버입니다. 2열 승객 발이 부딪혀 생기는 긁힘과, 시트 아래로 물건이 굴러 들어가는 것을 막아 줍니다.',
+  tip:'좌석을 앞뒤로 끝까지 움직이며 끼워야 쉽습니다. 장착 후 좌석 전동 이동 시 걸리는 곳이 없는지 확인하세요.'},
+ {id:10, name:'트렁크 측면 보관함 + 손잡이 커버 (중공 커버 정리함)', short:'트렁크 측면 보관함', store:'YZ Model 3 Y Accessories Store', opt:'Model Y Juniper · 보관함×2 + 핸들 커버(TPE)×2', price:36977, paid:35863, date:'2026-12-07', order:'••••••••••062366', zone:'trunk',
+  area:'트렁크 좌·우 측면 빈 공간',
+  role:'트렁크 옆쪽의 오목한 빈 공간에 끼우는 정리함입니다. 세차용품·우산·비상용품을 굴러다니지 않게 넣어 둘 수 있습니다.',
+  tip:'뚜껑 커버를 덮으면 평평해져서 큰 짐을 실을 때도 걸리지 않아요.'},
+ {id:11, name:'앞부분 그릴 가드 (알루미늄 합금 자석식 방충망)', short:'프런트 그릴 가드', store:'YZ Official Store', opt:'Front Grille Cover', price:23104, paid:22838, date:'2026-12-07', order:'••••••••••042366', zone:'ext',
+  area:'앞범퍼 하단 공기 흡입구',
+  role:'범퍼 아래 흡입구를 막는 금속 방충망입니다. 벌레·돌·낙엽이 들어가 라디에이터·콘덴서를 손상시키는 것을 막아 줍니다. 자석식이라 탈부착이 쉽습니다.',
+  tip:'세차 후 물기를 닦고 붙이세요. 고속도로 주행 뒤 벌레가 많이 쌓이면 떼어서 물로 씻으면 됩니다.'},
+ {id:12, name:'에어컨 흡기 그릴 방충망', short:'카울 흡기 방충망', store:'YZ Model 3 Y Accessories Store', opt:'MY-YL 2025-2026', price:15146, paid:14689, date:'2026-12-07', order:'••••••••••022366', zone:'ext',
+  area:'보닛(프렁크)과 앞유리 사이 카울 — 실내 공조 외기 흡입구',
+  role:'공조기가 바깥 공기를 빨아들이는 흡입구에 덧대는 망입니다. 낙엽·꽃잎·벌레가 공조 덕트로 들어가 냄새·필터 막힘·배수 문제를 일으키는 것을 예방합니다.',
+  tip:'프렁크를 열면 접근할 수 있어요. 가을에는 망 위에 쌓인 낙엽을 가끔 걷어 주세요.'},
+ {id:13, name:'룸미러 프레임 보호 커버', short:'룸미러 커버', store:'TSLFAN Official Store', opt:'Black', price:3580, paid:3580, date:'2026-12-13', order:'••••••••••222366', zone:'int',
+  area:'실내 룸미러 테두리',
+  role:'룸미러 테두리를 감싸는 블랙 커버로, 긁힘을 막고 블랙 인테리어 톤을 맞춰 줍니다.',
+  tip:'미러 각도를 바꿀 때 커버가 들뜨지 않는지 확인하세요.'},
+ {id:14, name:'TESY 머드 플랩 (드릴링/테이프 없이 설치)', short:'머드 플랩', store:'TESY 공식 스토어', opt:'Full 4Pcs', price:8991, paid:8991, date:'2026-12-13', order:'••••••••••202366', zone:'ext',
+  area:'앞·뒤 바퀴 4곳의 휠하우스 뒤쪽 아래',
+  role:'바퀴가 튀기는 흙탕물·돌을 막는 흙받기입니다. 사이드 스커트·뒷범퍼 도장 칩(돌 찍힘)과 오염을 크게 줄여 줍니다.',
+  tip:'기존 휠하우스 나사 구멍을 이용해 고정합니다. 바퀴를 바깥쪽으로 꺾으면 작업 공간이 넓어져요.'},
+ {id:15, name:'360 실리콘 스크린 프레임 엣지 보호', short:'스크린 실리콘 프레임', store:'Shop1103726852 Store', opt:'A · CN', price:2940, paid:2940, date:'2026-12-13', order:'••••••••••182366', zone:'int',
+  area:'센터 디스플레이 테두리',
+  role:'센터 화면 가장자리를 감싸는 실리콘 범퍼입니다. 모서리 충격·긁힘을 막아 줍니다.',
+  tip:'회전 마운트를 먼저 설치하고 화면 위치를 확정한 뒤 프레임을 씌우세요.'},
+ {id:16, name:'56mm 휠 캡 로고 스티커 4개입', short:'휠 센터 로고 스티커', store:'Shop1105751602 Store', opt:'Matte Black', price:7230, paid:7012, date:'2026-12-07', order:'••••••••••102366', zone:'ext',
+  area:'휠 캡 중앙 로고 자리',
+  role:'휠 중앙 로고를 매트 블랙으로 통일하는 스티커입니다. 블랙 휠 캡과 함께 쓰면 전체가 블랙으로 정리됩니다.',
+  tip:'방수 제품이지만 붙인 뒤 24시간은 세차를 피하세요.',
+  warn:'MOTENIO 휠 캡 중앙 로고 자리가 56mm인지 먼저 맞춰 보세요.'},
+ {id:17, name:'리어 에어벤트 커버 & 센터 콘솔 후면 보호 커버', short:'2열 에어벤트 커버', store:'Shop1104101636 Store', opt:'2 Piece Set · Black', price:39500, paid:38586, date:'2026-12-13', order:'••••••••••242366', zone:'int',
+  area:'센터 콘솔 뒤쪽 2열 송풍구 아래 패널',
+  role:'2열 승객 발·짐이 자주 닿는 콘솔 뒷면 패널과 송풍구 주변을 덮어 킥 자국·긁힘을 막아 줍니다.',
+  tip:'뒷좌석 화면·송풍구 조작부를 가리지 않는지 확인하고 붙이세요.'}
+];
+const RECO = [
+ {p:1, cat:'실내', name:'센터 디스플레이 강화유리 보호필름 (저반사/매트)', why:'회전 마운트로 화면을 자주 만지게 되고, 실리콘 프레임은 테두리만 보호해요. 화면 면 긁힘·지문·햇빛 반사를 막아 줍니다.', rel:'#4 회전 마운트, #15 실리콘 프레임과 세트', price:'₩5천~2만'},
+ {p:1, cat:'실내', name:'글래스 루프 차양막 (썬쉐이드)', why:'통유리 지붕이라 여름 실내 온도가 크게 오릅니다. 자석·클립식 차양막이 체감 효과가 가장 큰 편이에요.', rel:'여름 대비 필수', price:'₩3~6만'},
+ {p:1, cat:'안전', name:'휴대용 타이어 공기주입기 + 펑크 수리 키트', why:'스페어 타이어가 없어 펑크 시 대응 수단이 필요합니다. 트렁크 측면 보관함에 넣어 두기 좋아요.', rel:'#10 트렁크 측면 보관함에 수납', price:'₩3~6만'},
+ {p:1, cat:'실내', name:'블랙박스(센트리 모드)용 고내구 USB 메모리/SSD', why:'대시캠·센트리 모드 영상을 저장하려면 USB 저장장치가 필요합니다. 일반 USB보다 쓰기 내구성이 좋은 제품을 권해요.', rel:'글로브박스 USB 포트 사용', price:'₩2~8만'},
+ {p:2, cat:'실내', name:'2열 시트백(등받이 뒤) 킥 방지 커버', why:'앞좌석 등받이 뒷면은 2열 승객 발에 가장 많이 닿는 곳이에요. 코너 가드·콘솔 후면 커버와 함께 2열 보호가 완성됩니다.', rel:'#9 코너 가드, #17 콘솔 후면 커버와 연계', price:'₩1~3만'},
+ {p:2, cat:'실내', name:'무선충전 패드 실리콘 매트', why:'충전 중 휴대폰이 미끄러지는 것을 막고 패드 표면 긁힘을 줄여 줍니다.', rel:'#8 충전 도크 옆 자리', price:'₩5천~1만'},
+ {p:2, cat:'실내', name:'센터 콘솔 수납 정리함(이중 트레이)', why:'콘솔 수납공간이 깊어서 작은 물건이 바닥에 섞입니다. 상단 트레이를 넣으면 정리가 쉬워져요.', rel:'#8 충전 도크와 간섭 여부 확인', price:'₩1~2만'},
+ {p:2, cat:'외장', name:'도어컵·도어엣지 PPF(보호필름)', why:'손톱·반지로 인한 도어 손잡이 주변 긁힘과 문 열 때 모서리 찍힘을 막아 줍니다.', rel:'외장 보호 마무리', price:'₩1~2만'},
+ {p:2, cat:'외장', name:'프렁크 정리 바구니/방수 트레이', why:'프렁크는 충전 케이블·세차용품 두기 좋은 공간이에요. 매트 위에 바구니를 두면 꺼내기 편합니다.', rel:'#3 매트 세트의 프렁크 매트와 함께', price:'₩1~3만'},
+ {p:3, cat:'편의', name:'카드키 실리콘 케이스 / 키링', why:'카드키 휨·분실 방지. 휴대폰 키가 안 될 때를 대비해 지갑과 분리해 두기 좋아요.', rel:'소소하지만 유용', price:'₩3천~1만'},
+ {p:3, cat:'안전', name:'차량용 비상 탈출 망치 + 안전벨트 커터', why:'전동식 도어라 비상시 대비용으로 두면 좋습니다. 도어 포켓이나 콘솔에 보관하세요.', rel:'안전 보완', price:'₩5천~1만'},
+ {p:3, cat:'편의', name:'시트 틈새 커버 (좌석–콘솔 사이)', why:'휴대폰·동전이 좌석과 콘솔 사이로 빠지는 것을 막아 줍니다.', rel:'실내 정리', price:'₩5천~1.5만'}
+];
+
+/* ---------------- 공통 ---------------- */
+const won = n => '₩' + n.toLocaleString('ko-KR');
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const STORE_KEY = 'mylJuniperParts.v1';
+let state = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+const STEPS = [['recv','수령'],['check','구성·파손 확인'],['fit','호환 확인'],['install','장착 완료'],['confirm','알리 배송완료 확인']];
+
+function headerStats(){
+  const total = PARTS.reduce((a,p)=>a+p.paid,0), list = PARTS.reduce((a,p)=>a+p.price,0);
+  $('#sCount').textContent = PARTS.length + '개';
+  $('#sTotal').textContent = won(total);
+  $('#sSave').textContent = won(list-total);
+  const recv = PARTS.filter(p=>state[p.id]?.recv).length;
+  $('#sDone').textContent = `${recv} / ${PARTS.length}`;
+  $('#sBar').style.width = (recv/PARTS.length*100)+'%';
+}
+
+/* tabs */
+let onView3d = null;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+function showTab(t){
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===t));
+  window.scrollTo({top:0});
+  if(t==='view3d' && onView3d) onView3d();
+}
+
+/* ---------------- 1. 목록 ---------------- */
+let listZone='all', sortK='id', sortDir=1;
+function renderList(){
+  const zs = $('#zoneSummary'); const total = PARTS.reduce((a,p)=>a+p.paid,0);
+  zs.innerHTML = Object.entries(ZONES).map(([z,l])=>{
+    const ps = PARTS.filter(p=>p.zone===z), s = ps.reduce((a,p)=>a+p.paid,0);
+    return `<div class="stat"><small><span class="tag ${z}">${l}</span> ${ps.length}개</small><b>${won(s)}</b><div class="bar"><i style="width:${s/total*100}%"></i></div></div>`;
+  }).join('');
+  $('#listFilter').innerHTML = [['all','전체'],...Object.entries(ZONES)].map(([z,l])=>`<button class="chip ${listZone===z?'on':''}" data-z="${z}">${l}</button>`).join('');
+  $('#listFilter').querySelectorAll('button').forEach(b=>b.onclick=()=>{listZone=b.dataset.z;renderList();});
+  let rows = PARTS.filter(p=>listZone==='all'||p.zone===listZone).slice();
+  rows.sort((a,b)=>{const x=a[sortK]??'', y=b[sortK]??''; return (x>y?1:x<y?-1:0)*sortDir;});
+  $('#listTbl tbody').innerHTML = rows.map(p=>`<tr>
+    <td>${p.id}</td>
+    <td><div>${esc(p.name)} ${p.warn?'<span class="tag warn">확인</span>':''}</div><div class="store">${esc(p.store)} · ${esc(p.opt)}</div></td>
+    <td><span class="tag ${p.zone}">${ZONES[p.zone]}</span></td>
+    <td class="num hide-m">${won(p.price)}</td>
+    <td class="num"><b>${won(p.paid)}</b></td>
+    <td class="hide-m">${p.date? p.date.slice(5).replace('-','/') : '<span class="store">확인 필요</span>'}</td>
+    <td class="ord hide-m">${p.order||'<span class="store">확인 필요</span>'}</td></tr>`).join('');
+  const sp = rows.reduce((a,p)=>a+p.price,0), sd = rows.reduce((a,p)=>a+p.paid,0);
+  $('#listTbl tfoot').innerHTML = `<tr><td></td><td>합계 (${rows.length}개)</td><td></td><td class="num hide-m">${won(sp)}</td><td class="num">${won(sd)}</td><td class="hide-m" colspan="2"></td></tr>`;
+}
+document.querySelectorAll('#listTbl th').forEach(th=>th.onclick=()=>{
+  const k=th.dataset.k; if(sortK===k) sortDir*=-1; else {sortK=k;sortDir=1;} renderList();
+});
+
+/* ---------------- 2. 부위·역할 ---------------- */
+function renderParts(){
+  $('#partsZones').innerHTML = Object.entries(ZONES).map(([z,l])=>`
+    <div class="zonehead"><span class="tag ${z}">${l}</span><h3>${{ext:'차량 외부',int:'차량 실내',trunk:'트렁크'}[z]}</h3></div>
+    <div class="grid">${PARTS.filter(p=>p.zone===z).map(p=>`
+      <div class="card">
+        <h3><span class="no">${p.id}</span><span>${esc(p.short)}<br><small style="color:var(--muted);font-weight:400;font-size:12px">${esc(p.name)}</small></span></h3>
+        <div class="kv"><b>위치</b> ${esc(p.area)}</div>
+        <div class="kv"><b>역할</b> ${esc(p.role)}</div>
+        <div class="tip">🔧 ${esc(p.tip)}</div>
+        ${p.warn?`<div class="warnbox">⚠ ${esc(p.warn)}</div>`:''}
+        <div><button class="btn" data-go="${p.id}">3D에서 보기 →</button></div>
+      </div>`).join('')}</div>`).join('');
+  $('#partsZones').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>goto3d(+b.dataset.go));
+}
+let pending3d = null;
+function goto3d(id){ pending3d = id; showTab('view3d'); }
+
+/* ---------------- 3. 체크리스트 ---------------- */
+let chkFilter='all';
+function renderCheck(){
+  const doneAll = p => STEPS.every(([k])=>state[p.id]?.[k]);
+  const filters = [['all','전체'],['todo','미수령'],['recv','수령함'],['done','모두 완료']];
+  $('#chkFilter').innerHTML = filters.map(([k,l])=>`<button class="chip ${chkFilter===k?'on':''}" data-f="${k}">${l}</button>`).join('');
+  $('#chkFilter').querySelectorAll('button').forEach(b=>b.onclick=()=>{chkFilter=b.dataset.f;renderCheck();});
+  const rows = PARTS.filter(p=>{
+    const s=state[p.id]||{};
+    return chkFilter==='all' || (chkFilter==='todo'&&!s.recv) || (chkFilter==='recv'&&s.recv) || (chkFilter==='done'&&doneAll(p));
+  });
+  $('#chkList').innerHTML = rows.map(p=>{
+    const s=state[p.id]||{};
+    return `<div class="chk ${doneAll(p)?'done':''}">
+      <div class="t">#${p.id} ${esc(p.short)} <span class="tag ${p.zone}">${ZONES[p.zone]}</span>
+        <small>${esc(p.store)} · ${p.order||'주문번호 확인 필요'} · ${won(p.paid)}</small>
+        ${p.warn?`<small style="color:var(--warn)">⚠ ${esc(p.warn)}</small>`:''}</div>
+      <div class="steps">${STEPS.map(([k,l])=>`<label class="${s[k]?'c':''}"><input type="checkbox" data-id="${p.id}" data-k="${k}" ${s[k]?'checked':''}>${l}</label>`).join('')}</div>
+      <input class="memo" data-memo="${p.id}" placeholder="메모 (예: 한 개 파손 → 분쟁 신청)" value="${esc(s.memo||'')}">
+    </div>`;
+  }).join('') || '<p class="desc">해당하는 항목이 없습니다.</p>';
+  $('#chkList').querySelectorAll('input[type=checkbox]').forEach(i=>i.onchange=()=>{
+    const id=i.dataset.id; state[id]=state[id]||{}; state[id][i.dataset.k]=i.checked; save(); renderCheck(); headerStats();
+  });
+  $('#chkList').querySelectorAll('.memo').forEach(i=>i.onchange=()=>{
+    const id=i.dataset.memo; state[id]=state[id]||{}; state[id].memo=i.value; save();
+  });
+  const tot = PARTS.length*STEPS.length, n = PARTS.reduce((a,p)=>a+STEPS.filter(([k])=>state[p.id]?.[k]).length,0);
+  const recv = PARTS.filter(p=>state[p.id]?.recv).length, conf = PARTS.filter(p=>state[p.id]?.confirm).length;
+  $('#chkText').textContent = `수령 ${recv}/${PARTS.length} · 구매확정 ${conf}/${PARTS.length} · 전체 진행 ${Math.round(n/tot*100)}%`;
+  $('#chkBar').style.width = (n/tot*100)+'%';
+}
+$('#chkReset').onclick = ()=>{ if(confirm('모든 체크와 메모를 지울까요?')){ state={}; save(); renderCheck(); headerStats(); } };
+
+/* ---------------- 5. 추천 ---------------- */
+let recoCat='all';
+function renderReco(){
+  const cats=['all',...new Set(RECO.map(r=>r.cat))];
+  $('#recoFilter').innerHTML = cats.map(c=>`<button class="chip ${recoCat===c?'on':''}" data-c="${c}">${c==='all'?'전체':c}</button>`).join('');
+  $('#recoFilter').querySelectorAll('button').forEach(b=>b.onclick=()=>{recoCat=b.dataset.c;renderReco();});
+  const pl={1:['p1','우선 추천'],2:['p2','있으면 좋음'],3:['p3','선택']};
+  $('#recoGrid').innerHTML = RECO.filter(r=>recoCat==='all'||r.cat===recoCat).map(r=>`
+    <div class="card">
+      <div style="display:flex;gap:6px;align-items:center"><span class="prio ${pl[r.p][0]}">${pl[r.p][1]}</span><span class="tag ${r.cat==='외장'?'ext':r.cat==='실내'?'int':'trunk'}">${r.cat}</span><span style="margin-left:auto;font-size:12.5px;color:var(--muted)">${r.price}</span></div>
+      <h3 style="margin:2px 0 0">${esc(r.name)}</h3>
+      <div class="kv">${esc(r.why)}</div>
+      <div class="rel">🔗 ${esc(r.rel)}</div>
+    </div>`).join('');
+}
+
+headerStats(); renderList(); renderParts(); renderCheck(); renderReco();
+window.__app = {PARTS, goto3d, setOnView3d:f=>{onView3d=f;}, getPending:()=>{const p=pending3d;pending3d=null;return p;}};
+</script>
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const app = window.__app, PARTS = app.PARTS;
+const canvas = document.getElementById('three'), viewer = document.getElementById('viewer');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 100);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI*0.495; controls.minDistance = 1.2; controls.maxDistance = 14;
+
+/* 조명 */
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x20232a, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(5,8,4); sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-5,right:5,top:5,bottom:-5}); scene.add(sun);
+const fill = new THREE.DirectionalLight(0x9fb8ff, 0.7); fill.position.set(-6,3,-5); scene.add(fill);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(9,64), new THREE.MeshStandardMaterial({color:0x1a1e26, roughness:.95}));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+const ring = new THREE.Mesh(new THREE.RingGeometry(3.6,3.65,96), new THREE.MeshBasicMaterial({color:0x3a4252}));
+ring.rotation.x = -Math.PI/2; ring.position.y = .002; scene.add(ring);
+
+/* 재질 */
+const M = (color, o={}) => new THREE.MeshStandardMaterial({color, roughness:.5, metalness:.1, ...o});
+const bodyMat = M(0xe9ecef, {roughness:.28, metalness:.45});
+const glassMat = M(0x0b0f16, {roughness:.05, metalness:.9, transparent:true, opacity:.88});
+const trimMat = M(0x111216, {roughness:.6});
+const tireMat = M(0x16171a, {roughness:.9});
+const seatMat = M(0x2b2d33, {roughness:.8});
+const cabinMat = M(0x3b3f48, {roughness:.85});
+function meshTex(kind){
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = kind==='grille' ? '#1b1c20' : '#0d0e10'; g.fillRect(0,0,128,128);
+  g.strokeStyle = kind==='grille' ? '#7d828c' : '#3a3d44'; g.lineWidth = kind==='grille'?3:2;
+  const s = kind==='grille'?16:10;
+  for(let i=-128;i<256;i+=s){ g.beginPath(); g.moveTo(i,0); g.lineTo(i+128,128); g.stroke(); g.beginPath(); g.moveTo(i,128); g.lineTo(i+128,0); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+const car = new THREE.Group(); scene.add(car);
+const ext = new THREE.Group(), interior = new THREE.Group(); car.add(ext, interior);
+const partMeshes = {}; // id -> [mesh]
+function addPart(id, mesh, parent){
+  // 부품별로 재질 복제해 강조 가능하게
+  mesh.traverse(o=>{ if(o.isMesh){ o.material = o.material.clone(); o.castShadow = true; (partMeshes[id] ||= []).push(o); }});
+  (parent||car).add(mesh); return mesh;
+}
+const box = (w,h,d,mat) => new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+const W = 1.84; // 차폭(미러 제외)
+
+/* ---- 차체: 측면 실루엣 압출 ---- */
+const FW = 1.42, RW = -1.48, WR = .40; // 앞/뒤 휠 x, 휠 반경
+function bodyShape(){
+  const s = new THREE.Shape();
+  s.moveTo(-2.38,.32); s.lineTo(RW-.47,.32);
+  s.absarc(RW,.40,.47,Math.PI,0,true);
+  s.lineTo(FW-.47,.32);
+  s.absarc(FW,.40,.47,Math.PI,0,true);
+  s.lineTo(2.30,.32);
+  s.bezierCurveTo(2.42,.34, 2.46,.5, 2.45,.62);
+  s.bezierCurveTo(2.44,.78, 2.38,.84, 2.2,.88);
+  s.lineTo(1.02,1.0);
+  s.lineTo(.22,1.5);
+  s.bezierCurveTo(-.3,1.6,-1.0,1.6,-1.35,1.55);
+  s.bezierCurveTo(-1.8,1.45,-2.15,1.22,-2.32,1.06);
+  s.bezierCurveTo(-2.42,.95,-2.44,.7,-2.42,.5);
+  s.lineTo(-2.38,.32);
+  return s;
+}
+const bevel = {depth:W-.16, bevelEnabled:true, bevelThickness:.08, bevelSize:.07, bevelSegments:4, curveSegments:40};
+const bodyGeo = new THREE.ExtrudeGeometry(bodyShape(), bevel); bodyGeo.translate(0,0,-(W-.16)/2);
+const body = new THREE.Mesh(bodyGeo, bodyMat); body.castShadow = true; ext.add(body);
+// 유리(그린하우스)
+const gs = new THREE.Shape();
+gs.moveTo(1.0,1.02); gs.lineTo(.23,1.5); gs.bezierCurveTo(-.3,1.6,-1.0,1.6,-1.35,1.55);
+gs.bezierCurveTo(-1.8,1.45,-2.12,1.22,-2.24,1.1); gs.lineTo(-2.0,1.06); gs.lineTo(.9,1.0); gs.lineTo(1.0,1.02);
+const gGeo = new THREE.ExtrudeGeometry(gs,{depth:W-.16, bevelEnabled:true, bevelThickness:.1, bevelSize:.085, bevelSegments:3, curveSegments:30});
+gGeo.translate(0,.012,-(W-.16)/2);
+const glass = new THREE.Mesh(gGeo, glassMat); ext.add(glass);
+// B필러, 하부 몰딩, 라이트, 사이드미러
+[[-.35,1.25],[-1.5,1.3]].forEach(([x])=>{ [-1,1].forEach(sd=>{ const p=box(.07,.42,.02,trimMat); p.position.set(x,1.27,sd*(W/2+.035)); ext.add(p);}); });
+[-1,1].forEach(sd=>{
+  const sk = box(2.2,.1,.03,trimMat); sk.position.set(-.04,.36,sd*(W/2+.04)); ext.add(sk);
+  const mir = new THREE.Mesh(new THREE.SphereGeometry(.1,16,12), bodyMat); mir.scale.set(1,.7,1.4); mir.position.set(.82,1.08,sd*(W/2+.13)); ext.add(mir);
+});
+const lightMat = M(0xffffff,{emissive:0xdfefff, emissiveIntensity:1.5});
+const lb = box(.03,.03,1.5,lightMat); lb.position.set(2.39,.8,0); ext.add(lb);
+const tl = box(.03,.05,1.6,M(0x550000,{emissive:0xff1a1a,emissiveIntensity:1.2})); tl.position.set(-2.4,1.0,0); ext.add(tl);
+const plate = box(.02,.12,.46,M(0xf0f0f0)); plate.position.set(-2.44,.62,0); ext.add(plate);
+const handleMat = M(0x222428); [.15,-1.0].forEach(x=>[-1,1].forEach(sd=>{const h=box(.18,.025,.02,handleMat);h.position.set(x,1.0,sd*(W/2+.035));ext.add(h);}));
+
+/* ---- 휠 + #1 휠캡 + #16 로고 + #14 머드플랩 ---- */
+const wheelPos = [[FW,1],[FW,-1],[RW,1],[RW,-1]];
+const hubTex = (()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  g.fillStyle='#141518'; g.fillRect(0,0,256,256); g.translate(128,128);
+  for(let i=0;i<12;i++){ g.rotate(Math.PI*2/12); const gr=g.createLinearGradient(0,0,120,0); gr.addColorStop(0,'#26282d'); gr.addColorStop(1,'#08090a');
+    g.fillStyle=gr; g.beginPath(); g.moveTo(18,0); g.quadraticCurveTo(70,-34,124,-14); g.lineTo(124,6); g.quadraticCurveTo(70,-10,18,10); g.fill(); }
+  g.strokeStyle='#2d3036'; g.lineWidth=6; g.beginPath(); g.arc(0,0,122,0,Math.PI*2); g.stroke();
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t; })();
+wheelPos.forEach(([x,sd])=>{
+  const z = sd*(W/2-.08);
+  const tire = new THREE.Mesh(new THREE.TorusGeometry(.31,.1,16,40), tireMat); tire.position.set(x,WR,z); tire.castShadow=true; ext.add(tire);
+  const tireCore = new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,.2,40), tireMat); tireCore.rotation.x=Math.PI/2; tireCore.position.set(x,WR,z); ext.add(tireCore);
+  // #1 에어로 휠캡
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.03,48), new THREE.MeshStandardMaterial({map:hubTex,roughness:.35,metalness:.5}));
+  cap.rotation.x = Math.PI/2; cap.rotation.y = sd>0?0:Math.PI; cap.position.set(x,WR,z+sd*.11);
+  addPart(1, cap, ext);
+  // #16 센터 로고 스티커(매트블랙)
+  const logo = new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.012,24), M(0x0a0a0b,{roughness:.95}));
+  logo.rotation.x = Math.PI/2; logo.position.set(x,WR,z+sd*.13); addPart(16, logo, ext);
+  // #14 머드플랩 (바퀴 뒤쪽)
+  const flap = new THREE.Mesh(new THREE.BoxGeometry(.03,.2,.26), M(0x0d0d0f,{roughness:.8}));
+  flap.position.set(x-.5,.24,sd*(W/2-.08)); flap.rotation.z = -.15; addPart(14, flap, ext);
+});
+
+/* ---- 앞범퍼 #11 그릴 가드, #6 카메라 커버, 카울 #12 ---- */
+const grilleTex = meshTex('grille'); grilleTex.repeat.set(6,1);
+const grille = box(.02,.16,1.05, new THREE.MeshStandardMaterial({map:grilleTex, roughness:.4, metalness:.8}));
+grille.position.set(2.47,.44,0); grille.rotation.z = .25; addPart(11, grille, ext);
+const camRing = new THREE.Mesh(new THREE.TorusGeometry(.035,.014,10,24), M(0x0a0a0b,{roughness:.3,metalness:.6}));
+camRing.rotation.y = Math.PI/2; camRing.position.set(2.48,.64,0); addPart(6, camRing, ext);
+const camLens = new THREE.Mesh(new THREE.CircleGeometry(.025,20), M(0x223,{roughness:.05,metalness:1})); camLens.rotation.y=Math.PI/2; camLens.position.set(2.482,.64,0); ext.add(camLens);
+const cowlTex = meshTex('cowl'); cowlTex.repeat.set(10,1);
+const cowl = box(.12,.02,1.45, new THREE.MeshStandardMaterial({map:cowlTex, roughness:.6}));
+cowl.position.set(1.06,1.0,0); cowl.rotation.z = .1; addPart(12, cowl, ext);
+
+/* ---- 실내 ---- */
+const floor = box(3.4,.04,W-.2,cabinMat); floor.position.set(-.35,.4,0); interior.add(floor);
+// 대시보드
+const dash = box(.5,.28,W-.25,cabinMat); dash.position.set(1.0,.88,0); interior.add(dash);
+const dashTop = box(.42,.04,W-.25,M(0xd8d2c4,{roughness:.9})); dashTop.position.set(.98,1.03,0); interior.add(dashTop);
+// 스티어링 (LHD: 운전석 z<0)
+const wheelS = new THREE.Mesh(new THREE.TorusGeometry(.17,.025,10,32), trimMat); wheelS.position.set(.7,.98,-.42); wheelS.rotation.y = Math.PI/2; wheelS.rotation.x = .3; interior.add(wheelS);
+// 앞좌석
+function seat(x,z,w){ const g=new THREE.Group(); const b=box(.5,.14,w,seatMat); b.position.y=.6; const bk=box(.13,.62,w,seatMat); bk.position.set(-.24,.92,0); bk.rotation.z=.12; const hd=box(.1,.14,w*.6,seatMat); hd.position.set(-.29,1.3,0); g.add(b,bk,hd); g.position.set(x,0,z); g.add(box(.42,.14,w*.8,trimMat).translateY(.47)); return g; }
+interior.add(seat(.25,-.43,.5), seat(.25,.43,.5));
+const rear = seat(-.95,0,1.45); interior.add(rear);
+// 콘솔
+const console_ = box(.95,.32,.26,cabinMat); console_.position.set(.25,.56,0); interior.add(console_);
+// 도어 내장 패널
+[-1,1].forEach(sd=>[.3,-.85].forEach(x=>{ const d=box(.95,.42,.04,M(0x2f323a,{roughness:.85})); d.position.set(x,.82,sd*(W/2-.12)); interior.add(d); }));
+// 트렁크 바닥
+const trunkFloor = box(.75,.04,W-.3,cabinMat); trunkFloor.position.set(-1.95,.55,0); interior.add(trunkFloor);
+
+// #3 TPE 매트 (1열×2, 2열, 트렁크, 프렁크)
+const matMat = M(0x0c0d0f,{roughness:.75});
+[[.42,-.43,.62,.6],[.42,.43,.62,.6],[-.6,0,.75,1.5],[-1.95,0,.72,1.45],[1.95,0,.5,1.1]].forEach(([x,z,l,w])=>{
+  const g = new THREE.Group();
+  const m = box(l,.015,w,matMat); g.add(m);
+  const lip1 = box(l,.04,.015,matMat); lip1.position.set(0,.02,w/2); const lip2 = lip1.clone(); lip2.position.z=-w/2; g.add(lip1,lip2);
+  g.position.set(x, x>1.5?.72:(x<-1.5?.58:.43), z); addPart(3, g, x>1.5?ext:interior);
+});
+// #2 2열 송풍구 커버 (앞좌석 아래 뒤쪽)
+[-.43,.43].forEach(z=>{ const v=box(.04,.06,.22,new THREE.MeshStandardMaterial({map:meshTex('cowl'),roughness:.6})); v.position.set(-.02,.47,z); addPart(2,v,interior); });
+// #9 언더 시트 코너 가드 (앞좌석 레일 모서리 4곳씩)
+[-.43,.43].forEach(z=>[-.22,.22].forEach(dz=>[.46,-.02].forEach(x=>{ const c=box(.07,.09,.07,M(0x050506,{roughness:.6})); c.position.set(x,.48,z+dz); addPart(9,c,interior);})));
+// #4 회전 마운트 + 센터 디스플레이 + #15 실리콘 프레임
+const mountG = new THREE.Group(); mountG.position.set(.86,1.08,0);
+const arm = new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.12,20), M(0x2a2c31,{metalness:.7,roughness:.3})); arm.position.y=.04;
+const joint = new THREE.Mesh(new THREE.SphereGeometry(.045,16,12), M(0x3a3d44,{metalness:.7,roughness:.3})); joint.position.y=.11;
+mountG.add(arm, joint); addPart(4, mountG, interior);
+const screenG = new THREE.Group(); screenG.position.set(.84,1.26,0); screenG.rotation.y = -.28; // 운전석 쪽으로 회전
+const scr = box(.02,.24,.4,M(0x0b0d12)); screenG.add(scr);
+const scrFace = new THREE.Mesh(new THREE.PlaneGeometry(.37,.21), new THREE.MeshBasicMaterial({map:(()=>{const c=document.createElement('canvas');c.width=370;c.height=210;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,370,210);gr.addColorStop(0,'#1f2a3a');gr.addColorStop(1,'#0e131c');g.fillStyle=gr;g.fillRect(0,0,370,210);
+  g.fillStyle='#2b6cb0';g.fillRect(150,0,220,180);g.strokeStyle='#8fc1ff';g.lineWidth=4;g.beginPath();g.moveTo(170,170);g.bezierCurveTo(230,120,260,80,350,30);g.stroke();
+  g.fillStyle='#e8ecf2';g.font='bold 40px sans-serif';g.fillText('72',20,60);g.font='14px sans-serif';g.fillText('km/h',22,80);
+  g.fillStyle='#ccc';g.fillRect(40,110,70,40);g.fillStyle='#151a22';g.fillRect(0,180,370,30);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})()}));
+scrFace.rotation.y = -Math.PI/2; scrFace.position.x = -.011; screenG.add(scrFace);
+interior.add(screenG);
+const frame = new THREE.Group();
+[[0,.13,.42,.025],[0,-.13,.42,.025]].forEach(([,y,w,h])=>{const b=box(.035,h,w,M(0x111114,{roughness:.95}));b.position.y=y;frame.add(b);});
+[.205,-.205].forEach(z=>{const b=box(.035,.285,.025,M(0x111114,{roughness:.95}));b.position.z=z;frame.add(b);});
+screenG.add(frame); frame.traverse(o=>{ if(o.isMesh){ o.material=o.material.clone(); (partMeshes[15] ||= []).push(o);} });
+// #8 충전 도크 (콘솔 앞쪽)
+const dock = new THREE.Group();
+const dk = box(.16,.05,.2,M(0x1a1b1f,{roughness:.4})); dock.add(dk);
+for(let i=0;i<4;i++){ const port=box(.005,.012,.03,M(0x55e0ff,{emissive:0x33c8ff,emissiveIntensity:1})); port.position.set(.082,0,-.07+i*.047); dock.add(port); }
+dock.position.set(.68,.75,0); addPart(8, dock, interior);
+// #17 2열 에어벤트/콘솔 후면 커버
+const rv = box(.03,.3,.24,M(0x0f1013,{roughness:.5,metalness:.3})); rv.position.set(-.235,.6,0); addPart(17, rv, interior);
+const rvSlit = box(.032,.04,.18,M(0x2a2c31)); rvSlit.position.set(-.236,.72,0); interior.add(rvSlit);
+// #7 도어 버튼 스티커 (각 도어 패널)
+[-1,1].forEach(sd=>[.55,-.6].forEach(x=>{ const g=new THREE.Group(); for(let i=0;i<(x>0&&sd<0?4:1);i++){ const b=box(.05,.012,.04,M(0xc9a86a,{metalness:.8,roughness:.25})); b.position.x=i*.06; g.add(b);} g.position.set(x,1.04,sd*(W/2-.16)); addPart(7,g,interior);}));
+// #5 A필러 문턱 가드
+[-1,1].forEach(sd=>{ const a=box(.16,.22,.05,M(0x0b0b0d,{roughness:.4,metalness:.3})); a.position.set(.98,.55,sd*(W/2-.13)); addPart(5,a,interior); });
+// #13 룸미러 + 프레임 커버
+const mirror = box(.03,.07,.26,M(0x9fb4c8,{metalness:1,roughness:.05})); mirror.position.set(.55,1.42,0); interior.add(mirror);
+const mcov = box(.045,.09,.29,M(0x0a0a0b,{roughness:.5})); mcov.position.set(.565,1.42,0); addPart(13,mcov,interior);
+const mstem = box(.02,.08,.02,trimMat); mstem.position.set(.6,1.49,0); interior.add(mstem);
+// #10 트렁크 측면 보관함
+[-1,1].forEach(sd=>{ const g=new THREE.Group(); const b=box(.42,.26,.16,M(0x15161a,{roughness:.7})); const lid=box(.42,.02,.16,M(0x26282d,{roughness:.8})); lid.position.y=.14; g.add(b,lid); g.position.set(-1.95,.7,sd*(W/2-.26)); addPart(10,g,interior); });
+
+/* ---- 마커 위치 ---- */
+const ANCHOR = {
+ 1:[FW,WR+.18,W/2+.08], 16:[RW,WR,W/2+.1], 14:[FW-.5,.38,W/2], 11:[2.5,.44,.3], 6:[2.5,.66,0], 12:[1.06,1.05,-.4],
+ 3:[.42,.45,.43], 2:[-.02,.5,-.43], 9:[.46,.55,.65], 4:[.86,1.12,0], 15:[.84,1.4,.15], 8:[.68,.8,0], 17:[-.25,.62,0],
+ 7:[.55,1.08,-(W/2-.16)], 5:[.98,.62,W/2-.13], 13:[.55,1.5,0], 10:[-1.95,.86,W/2-.26]
+};
+const CAM = { // [카메라 위치 오프셋]
+ 1:[1.1,.4,2.2], 16:[.6,.2,1.4], 14:[-.4,.3,2.2], 11:[2.2,.4,.8], 6:[1.6,.3,.4], 12:[1.3,1.4,-.6],
+ 3:[-.2,1.9,.6], 2:[-1.0,1.2,-.4], 9:[-.9,1.2,.9], 4:[-.8,.5,.4], 15:[-.8,.3,.5], 8:[-.6,.8,.4], 17:[-.9,.6,.3],
+ 7:[-.3,.8,1.1], 5:[-.3,.6,-1.2], 13:[-.8,.2,.4], 10:[-1.2,1.3,-.5]
+};
+const markersEl = document.getElementById('markers');
+const markerDivs = {};
+PARTS.forEach(p=>{
+  const d = document.createElement('div'); d.className='marker'; d.innerHTML = `${p.id}<span class="lb">${p.short}</span>`;
+  d.onclick = e=>{ e.stopPropagation(); focusPart(p.id); }; markersEl.appendChild(d); markerDivs[p.id]=d;
+});
+document.getElementById('legend').innerHTML = PARTS.map(p=>`<button data-id="${p.id}"><i>${p.id}</i>${p.short}</button>`).join('');
+document.querySelectorAll('#legend button').forEach(b=>b.onclick=()=>focusPart(+b.dataset.id));
+
+/* ---- 모드/강조/카메라 ---- */
+let mode='ext', selected=null, autoSpin=false;
+const camGoal = {pos:null, tgt:null};
+const HOME = {ext:{pos:[5.2,2.4,5.0], tgt:[0,.7,0]}, int:{pos:[.6,4.2,3.2], tgt:[-.2,.6,0]}};
+function setMode(m, moveCam=true){
+  mode = m;
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+  const see = m==='int';
+  bodyMat.transparent = see; bodyMat.opacity = see?.13:1; bodyMat.depthWrite = !see; bodyMat.needsUpdate = true;
+  glassMat.opacity = see?.06:.88; glassMat.depthWrite = !see;
+  interior.visible = see;
+  if(moveCam){ camGoal.pos = new THREE.Vector3(...HOME[m].pos); camGoal.tgt = new THREE.Vector3(...HOME[m].tgt); }
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ select(null); setMode(b.dataset.mode); });
+function select(id){
+  if(selected) (partMeshes[selected]||[]).forEach(o=>{ o.material.emissive?.setHex(o.userData.e0 ?? 0); o.material.emissiveIntensity = o.userData.ei0 ?? 1; });
+  Object.values(markerDivs).forEach(d=>d.classList.remove('sel'));
+  selected = id;
+  const info = document.getElementById('info');
+  if(!id){ info.classList.remove('on'); return; }
+  (partMeshes[id]||[]).forEach(o=>{ if(o.userData.e0===undefined){ o.userData.e0=o.material.emissive.getHex(); o.userData.ei0=o.material.emissiveIntensity; } });
+  markerDivs[id].classList.add('sel');
+  const p = PARTS.find(x=>x.id===id);
+  document.getElementById('infoBody').innerHTML = `<h4>#${p.id} ${p.short}</h4><div style="color:var(--muted);font-size:12px;margin-bottom:6px">${p.name}</div>
+    <div><b style="color:var(--muted)">위치</b> ${p.area}</div><div style="margin-top:4px"><b style="color:var(--muted)">역할</b> ${p.role}</div>
+    ${p.warn?`<div style="color:var(--warn);margin-top:6px;font-size:12px">⚠ ${p.warn}</div>`:''}`;
+  info.classList.add('on');
+}
+document.getElementById('infoX').onclick = ()=>select(null);
+function focusPart(id){
+  const p = PARTS.find(x=>x.id===id);
+  setMode(p.zone==='ext' && id!==3 ? 'ext' : 'int', false);
+  select(id);
+  const a = new THREE.Vector3(...ANCHOR[id]); const o = new THREE.Vector3(...CAM[id]);
+  camGoal.tgt = a; camGoal.pos = a.clone().add(o);
+  autoSpin=false; document.getElementById('tgSpin').classList.remove('on'); controls.autoRotate=false;
+}
+document.getElementById('tgLabels').onclick = e=>{ viewer.classList.toggle('showlabels'); e.target.classList.toggle('on'); };
+document.getElementById('tgSpin').onclick = e=>{ autoSpin=!autoSpin; controls.autoRotate=autoSpin; controls.autoRotateSpeed=1.2; e.target.classList.toggle('on',autoSpin); };
+document.getElementById('tgReset').onclick = ()=>{ select(null); setMode(mode); };
+controls.addEventListener('start', ()=>{ camGoal.pos=null; camGoal.tgt=null; });
+
+/* 차체 색상 */
+const COLORS = [['펄 화이트',0xe9ecef],['솔리드 블랙',0x15161a],['스텔스 그레이',0x5d636b],['울트라 레드',0x9b111e],['딥 블루',0x1d3b74],['퀵실버',0xa9adb3]];
+const colorsEl = document.getElementById('colors');
+COLORS.forEach(([n,c],i)=>{ const b=document.createElement('button'); b.title=n; b.style.background='#'+c.toString(16).padStart(6,'0'); if(!i) b.classList.add('on');
+  b.onclick=()=>{ bodyMat.color.setHex(c); colorsEl.querySelectorAll('button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); }; colorsEl.appendChild(b); });
+
+/* ---- 루프 ---- */
+function resize(){ const r = viewer.getBoundingClientRect(); if(!r.width) return; renderer.setSize(r.width, r.height, false); camera.aspect = r.width/r.height; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(viewer);
+camera.position.set(...HOME.ext.pos); controls.target.set(...HOME.ext.tgt);
+const v = new THREE.Vector3(), clock = new THREE.Clock();
+function tick(){
+  requestAnimationFrame(tick);
+  if(!viewer.offsetParent) return; // 탭이 숨겨진 동안 렌더 생략
+  const t = clock.getElapsedTime();
+  if(camGoal.pos){ camera.position.lerp(camGoal.pos,.08); if(camera.position.distanceTo(camGoal.pos)<.01) camGoal.pos=null; }
+  if(camGoal.tgt){ controls.target.lerp(camGoal.tgt,.08); if(controls.target.distanceTo(camGoal.tgt)<.01) camGoal.tgt=null; }
+  if(selected) (partMeshes[selected]||[]).forEach(o=>{ o.material.emissive.setHex(0xff4a1c); o.material.emissiveIntensity = .5+.45*Math.sin(t*5); });
+  controls.update(); renderer.render(scene,camera);
+  const r = viewer.getBoundingClientRect();
+  PARTS.forEach(p=>{
+    const d = markerDivs[p.id]; const show = mode==='ext' ? (p.zone==='ext') : (p.zone!=='ext' || p.id===3);
+    v.set(...ANCHOR[p.id]).project(camera);
+    if(!show || v.z>1){ d.style.display='none'; return; }
+    d.style.display='grid'; d.style.left = ((v.x+1)/2*r.width)+'px'; d.style.top = ((1-v.y)/2*r.height)+'px';
+  });
+}
+setMode('ext', false); resize(); tick();
+app.setOnView3d(()=>{ requestAnimationFrame(()=>{ resize(); const id = app.getPending(); if(id) focusPart(id); }); });
+window.__3dok = true;
+</script>
+<script>
+setTimeout(()=>{ if(!window.__3dok) document.getElementById('err3d').style.display='grid'; }, 8000);
+</script>
+</body>
+</html>
